@@ -1,69 +1,143 @@
-import Image from "next/image";
+'use client';
 
-export default function Home() {
+import { useCallback, useState } from 'react';
+import { AnimatePresence } from 'framer-motion';
+import MobileShell from '@/components/layout/MobileShell';
+import CategoryTabs, { type CategoryId } from '@/components/layout/CategoryTabs';
+import FeaturedCombos, {
+  type FeaturedCombo,
+  type FeaturedCustomizeSelection,
+} from '@/components/menu/FeaturedCombos';
+import { ProductList } from '@/components/menu/ProductList';
+import ComboDrawer, {
+  comboToDrawerItem,
+  popcornToDrawerItem,
+  type CartLineDraft,
+  type ComboSource,
+  type DrawerItem,
+} from '@/components/customizer/ComboDrawer';
+import type { PopcornSizeId } from '@/components/customizer/FlavorSelector';
+import { StickyCartBar } from '@/components/checkout/StickyCartBar';
+import { CheckoutTicket } from '@/components/checkout/CheckoutTicket';
+import { CinepolisSplashScreen } from '@/components/ui/CinepolisSplashScreen';
+import { menuSeed } from '@/data/menuSeed';
+import { useOrderStore } from '@/store/useOrderStore';
+
+type View = 'menu' | 'ticket';
+
+export default function Page() {
+  const [showSplash, setShowSplash] = useState<boolean>(true);
+  const [category, setCategory] = useState<CategoryId>('combos');
+  const [view, setView] = useState<View>('menu');
+  const [drawerItem, setDrawerItem] = useState<DrawerItem | null>(null);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+
+  const addItem = useOrderStore((state) => state.addItem);
+
+  const handleEnterMenu = useCallback(() => {
+    setShowSplash(false);
+  }, []);
+
+  const openDrawer = useCallback((item: DrawerItem) => {
+    setDrawerItem(item);
+    setDrawerOpen(true);
+  }, []);
+
+  const handleCloseDrawer = useCallback(() => {
+    setDrawerOpen(false);
+  }, []);
+
+  // Tarjetas Hero: respeta el tamaño elegido (Jumbo / Para Llevar) en el Combo Cuates
+  const handleFeaturedCustomize = useCallback(
+    ({ combo, popcornSize }: FeaturedCustomizeSelection) => {
+      openDrawer({ ...comboToDrawerItem(combo), defaultSizeId: popcornSize });
+    },
+    [openDrawer]
+  );
+
+  const handleSelectCombo = useCallback(
+    (combo: ComboSource) => {
+      openDrawer(comboToDrawerItem(combo));
+    },
+    [openDrawer]
+  );
+
+  const handleSelectPopcorn = useCallback(
+    (sizeId: PopcornSizeId) => {
+      openDrawer(popcornToDrawerItem(sizeId));
+    },
+    [openDrawer]
+  );
+
+  // Convierte lo que arma el drawer en un ítem del carrito
+  const handleAddLine = useCallback(
+    (line: CartLineDraft) => {
+      addItem({
+        productId: line.productId,
+        name: line.ticketTitle,
+        unitPrice: line.unitPrice,
+        quantity: line.quantity,
+        lines: line.ticketLines,
+      });
+    },
+    [addItem]
+  );
+
+  const handleOpenTicket = useCallback(() => {
+    setDrawerOpen(false);
+    setView('ticket');
+  }, []);
+
+  const handleBackToMenu = useCallback(() => {
+    setView('menu');
+  }, []);
+
+  const showFeatured = category === 'combos' || category === 'todos';
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
+    <>
+      <AnimatePresence>
+        {showSplash && (
+          <CinepolisSplashScreen
+            key="cinepolis-splash"
+            onEnterMenu={handleEnterMenu}
+          />
+        )}
+      </AnimatePresence>
+
+      <MobileShell onOpenTicket={handleOpenTicket}>
+        <div className="flex flex-col gap-6">
+          <CategoryTabs active={category} onChange={setCategory} />
+
+          {showFeatured && (
+            <FeaturedCombos
+              combos={menuSeed.featuredCombos as FeaturedCombo[]}
+              onCustomize={handleFeaturedCustomize}
             />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+          )}
+
+          <ProductList
+            category={category}
+            onSelectCombo={handleSelectCombo}
+            onSelectPopcorn={handleSelectPopcorn}
+          />
         </div>
-      </main>
-    </div>
+
+        <ComboDrawer
+          open={drawerOpen}
+          item={drawerItem}
+          onClose={handleCloseDrawer}
+          onAdd={handleAddLine}
+        />
+
+        {view === 'menu' && <StickyCartBar onOpenTicket={handleOpenTicket} />}
+
+        <AnimatePresence>
+          {view === 'ticket' && (
+            <CheckoutTicket key="checkout-ticket" onBack={handleBackToMenu} />
+          )}
+        </AnimatePresence>
+      </MobileShell>
+    </>
   );
 }
